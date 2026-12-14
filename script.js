@@ -1265,6 +1265,21 @@ function updatePurchaseResult() {
     .map(input => input.value);
 
   const hasSelection = selected.length > 0;
+  const combinedSection = document.querySelector(
+  '.purchase-combined-section'
+);
+
+combinedSection.classList.toggle(
+  'has-selection',
+  hasSelection
+);
+
+analysisSection.inert = !hasSelection;
+
+analysisSection.classList.toggle(
+  'is-chart-visible',
+  hasSelection
+);
 
   purchaseSelectionLabel.hidden = !hasSelection;
   purchaseResultMessage.hidden = !hasSelection;
@@ -1512,152 +1527,7 @@ guide.textContent =
   });
 
 })();
-/* SECTION 03 : 질문과 선택지 연결선 */
 
-(() => {
-  const section = document.querySelector(".reason-section");
-
-  if (!section) return;
-
-  const content = section.querySelector(".reason-content");
-  const title = section.querySelector(".reason-title");
-  const options = [...section.querySelectorAll(".reason-option")];
-
-  if (!content || !title || !options.length) return;
-
-  const ns = "http://www.w3.org/2000/svg";
-
-  const svg = document.createElementNS(ns, "svg");
-  svg.classList.add("reason-connections");
-  svg.setAttribute("aria-hidden", "true");
-
-  content.prepend(svg);
-
-  function drawConnections() {
-    svg.replaceChildren();
-
-    const area = content.getBoundingClientRect();
-    const titleRect = title.getBoundingClientRect();
-
-    svg.setAttribute(
-      "viewBox",
-      `0 0 ${area.width} ${area.height}`
-    );
-
-    /* 연결선 시작 위치 */
-
-    const startX = titleRect.left - area.left
-      + titleRect.width * 0.76;
-
-    const startY = titleRect.top - area.top
-      + titleRect.height * 0.5;
-
-    options.forEach((option, index) => {
-      const button = option.querySelector("span");
-      const input = option.querySelector("input");
-
-      if (!button || !input) return;
-
-      const rect = button.getBoundingClientRect();
-
-      /* 연결선 끝 위치 */
-
-      const endX = rect.left - area.left + rect.width / 2;
-      const endY = rect.top - area.top
-        + rect.height / 2;
-
-      const distance = endX - startX;
-
-      /* 부드러운 곡선 */
-
-      const d = `
-        M ${startX} ${startY}
-        C ${startX + distance * 0.55} ${startY},
-          ${endX - distance * 0.4} ${endY},
-          ${endX} ${endY}
-      `;
-
-      const path = document.createElementNS(ns, "path");
-
-      path.setAttribute("d", d);
-      path.classList.add("reason-connection");
-
-      path.classList.toggle("is-active", input.checked);
-
-      svg.appendChild(path);
-
-      /* 연결선을 따라 움직이는 빛 */
-
-      const light = document.createElementNS(ns, "circle");
-
-      light.setAttribute("r", "3.5");
-      light.classList.add("reason-light");
-
-      const motion = document.createElementNS(
-        ns,
-        "animateMotion"
-      );
-
-      motion.setAttribute("path", d);
-      motion.setAttribute("dur", `${4 + index * 0.8}s`);
-      motion.setAttribute("begin", `${index * 0.6}s`);
-      motion.setAttribute("repeatCount", "indefinite");
-
-      light.appendChild(motion);
-      svg.appendChild(light);
-    });
-  }
-
-  /* 버튼 선택 시 연결선 강조 */
-
-  options.forEach((option, index) => {
-    const input = option.querySelector("input");
-
-    if (!input) return;
-
-    input.addEventListener("change", () => {
-      const paths = svg.querySelectorAll(".reason-connection");
-
-      paths[index]?.classList.toggle(
-        "is-active",
-        input.checked
-      );
-    });
-  });
-
-  /* 버튼 등장 완료 후 연결선 등장 */
-
-let connectionTimer;
-
-const observer = new IntersectionObserver(entries => {
-  entries.forEach(entry => {
-
-    clearTimeout(connectionTimer);
-
-    if (entry.isIntersecting) {
-
-      connectionTimer = setTimeout(() => {
-        drawConnections();
-        svg.classList.add("is-visible");
-      }, 1400);
-
-    } else {
-      svg.classList.remove("is-visible");
-    }
-
-  });
-}, { threshold: 0.5 });
-
-observer.observe(section);
-
-  /* 화면 크기가 바뀌면 연결선 위치 재계산 */
-
-  window.addEventListener("resize", drawConnections);
-
-  document.fonts.ready.then(drawConnections);
-
-  drawConnections();
-})();
 /* ========================================
    SECTION 04 : 그래프 선택 인터랙션
 ======================================== */
@@ -1668,14 +1538,8 @@ observer.observe(section);
 
   if (!section) return;
 
-  const chart = section.querySelector('.chart-bars');
-
   const legends = [
     ...section.querySelectorAll('.legend-item')
-  ];
-
-  const groups = [
-    ...section.querySelectorAll('.bar-group')
   ];
 
   const bars = [
@@ -1694,55 +1558,28 @@ observer.observe(section);
 
   const originalTitle = title.innerHTML;
   const originalText = text.innerHTML;
-  const originalGuide = guide.textContent;
+
+  const purchaseInputs = document.querySelectorAll(
+    '.reason-options input'
+  );
 
   let selectedGroup = null;
-  let selectedFactor = null;
-
-  /* 항목별 분석 내용 */
-
-  const factorData = {
-
-    '가격': {
-      title: '소액 구매자가 상대적으로 중요하게 여기는 가격',
-      text: '가격에 대한 중요도는 소액 구매자에게서 가장 높게 나타나며, 구매 금액이 높은 집단에서는 상대적으로 낮게 나타납니다.'
-    },
-
-    '품질': {
-      title: '모든 구매 집단에서 높은 평가를 받은 품질',
-      text: '구매 금액과 관계없이 모든 집단에서 품질의 중요도가 높게 나타납니다.'
-    },
-
-    '실용성': {
-      title: '소액 구매자가 상대적으로 중요하게 여기는 실용성',
-      text: '실용성은 고액 구매자보다 소액 구매자에게서 상대적으로 높은 평가를 받았습니다.'
-    },
-
-    '희소성': {
-      title: '구매 금액이 높을수록 중요하게 평가되는 희소성',
-      text: '희소성은 소액 구매자보다 중간 및 고액 구매자에게서 높은 평가를 받았습니다.'
-    }
-
-  };
 
   /* 구매 집단별 분석 내용 */
 
   const groupData = {
 
     low: {
-      name: '소액 구매자',
       title: '소액 구매자의 MD 선택 기준',
       text: '품질을 가장 중요하게 평가하며, 다른 구매 집단보다 가격과 실용성에 높은 중요도를 보입니다.'
     },
 
     middle: {
-      name: '중간 구매자',
       title: '중간 구매자의 MD 선택 기준',
       text: '품질에 높은 중요도를 보이며, 희소성도 상대적으로 중요하게 평가합니다.'
     },
 
     high: {
-      name: '고액 구매자',
       title: '고액 구매자의 MD 선택 기준',
       text: '품질과 희소성에 높은 중요도를 보이며, 가격과 실용성은 상대적으로 낮게 평가합니다.'
     }
@@ -1782,70 +1619,7 @@ observer.observe(section);
 
     });
 
-    chart.classList.toggle(
-      'has-factor-selection',
-      selectedFactor !== null
-    );
-
-    groups.forEach(group => {
-
-      const name = group.querySelector(
-        '.bar-label'
-      ).textContent.trim();
-
-      const active = name === selectedFactor;
-
-      group.classList.toggle(
-        'is-factor-active',
-        active
-      );
-
-      group.classList.toggle(
-        'is-factor-muted',
-        selectedFactor !== null && !active
-      );
-
-      group.setAttribute(
-        'aria-pressed',
-        String(active)
-      );
-
-    });
-
-    /* 구매 집단과 항목을 동시에 선택한 경우 */
-
-    if (selectedFactor && selectedGroup) {
-
-      const group = groups.find(item =>
-        item.querySelector('.bar-label')
-          .textContent.trim() === selectedFactor
-      );
-
-      const bar = group.querySelector(
-        '.bar.' + selectedGroup
-      );
-
-      const value = bar.style.getPropertyValue(
-        '--value'
-      ).trim();
-
-      title.textContent =
-        groupData[selectedGroup].name +
-        '의 ' + selectedFactor + ' 중요도';
-
-      text.textContent =
-        '5점 척도 평균 약 ' + value + '점. ' +
-        factorData[selectedFactor].text;
-
-    } else if (selectedFactor) {
-
-      title.textContent =
-        factorData[selectedFactor].title;
-
-      text.textContent =
-        factorData[selectedFactor].text;
-
-    } else if (selectedGroup) {
+    if (selectedGroup) {
 
       title.textContent =
         groupData[selectedGroup].title;
@@ -1860,10 +1634,9 @@ observer.observe(section);
 
     }
 
-    guide.textContent =
-      selectedGroup || selectedFactor
-        ? '다시 클릭하거나 빈 공간을 클릭하면 선택이 해제됩니다.'
-        : originalGuide;
+    guide.textContent = selectedGroup
+      ? '선택한 구매 집단을 다시 클릭하면 비교가 해제됩니다.'
+      : '구매 집단을 클릭하여 선호도를 비교해 보세요.';
 
   }
 
@@ -1886,83 +1659,38 @@ observer.observe(section);
 
   });
 
-  /* 그래프 항목 선택 */
+  /* 왼쪽 버튼 변경 시 구매 집단 선택 초기화 */
 
-  groups.forEach(group => {
+  purchaseInputs.forEach(input => {
 
-    const name = group.querySelector(
-      '.bar-label'
-    ).textContent.trim();
+    input.addEventListener('change', () => {
 
-    group.setAttribute('role', 'button');
-    group.setAttribute('aria-pressed', 'false');
-    group.setAttribute('aria-label', name);
-    group.tabIndex = 0;
-
-    function selectFactor() {
-
-      selectedFactor =
-        selectedFactor === name ? null : name;
+      selectedGroup = null;
 
       updateChart();
 
-    }
-
-    group.addEventListener('click', event => {
-
-      event.stopPropagation();
-
-      selectFactor();
-
-    });
-
-    group.addEventListener('keydown', event => {
-
-      if (event.key === 'Enter' || event.key === ' ') {
-
-        event.preventDefault();
-
-        selectFactor();
-
-      }
-
     });
 
   });
 
-  /* 초기 상태로 돌아가기 */
-
-  function resetChart() {
-
-    selectedGroup = null;
-    selectedFactor = null;
-
-    updateChart();
-
-  }
-
-  section.addEventListener('click', event => {
-
-    if (!event.target.closest('.legend-item') &&
-        !event.target.closest('.bar-group')) {
-
-      resetChart();
-
-    }
-
-  });
+  /* ESC로 구매 집단 선택 해제 */
 
   section.addEventListener('keydown', event => {
 
     if (event.key === 'Escape') {
 
-      resetChart();
+      selectedGroup = null;
+
+      updateChart();
 
     }
 
   });
 
+  updateChart();
+
 })();
+
 /* ========================================
    SECTION 01 : 파티클 웨이브 배경
 ======================================== */
@@ -2389,30 +2117,32 @@ observer.observe(section);
 
   /* 첫 화면으로 돌아가기 */
 
-  topButton.addEventListener('click', () => {
+topButton.addEventListener('click', () => {
 
-    if (isAnimating) return;
+  if (isAnimating) return;
 
-    isAnimating = true;
+  isAnimating = true;
 
-    showCover();
+  showCover();
 
-    document.querySelector('.cover-section')
-      .scrollIntoView({
-        behavior: reducedMotion ? 'instant' : 'smooth',
-        block: 'start'
-      });
+  history.scrollRestoration = 'manual';
 
-    setTimeout(() => {
+  document.querySelector('.cover-section')
+    .scrollIntoView({
+      behavior: reducedMotion ? 'instant' : 'smooth',
+      block: 'start'
+    });
 
-      isAnimating = false;
+  setTimeout(() => {
 
-    }, 1400);
+    window.scrollTo(0, 0);
 
-  });
+    window.location.reload();
 
+  }, reducedMotion ? 0 : 1400);
+
+});
 })();
-
 /* ========================================
    NEW SECTION : MD DESIGN IDENTITY
 ======================================== */
@@ -2425,11 +2155,43 @@ observer.observe(section);
 
   if (!section) return;
 
-  const agencies = section.querySelectorAll(
-    ".design-agency"
+  const agencies = Array.from(
+    section.querySelectorAll(".design-agency")
   );
 
-  agencies.forEach((agency) => {
+  let currentAgency = agencies.findIndex(
+    agency => agency.classList.contains("is-open")
+  );
+
+  let agencyMoving = false;
+
+  // 기획사 펼치기 및 닫기
+  function openAgency(index) {
+
+    agencies.forEach((agency, i) => {
+
+      const isOpen = i === index;
+
+      agency.classList.toggle("is-open", isOpen);
+
+      agency.querySelector(
+        ".design-agency-button"
+      ).setAttribute(
+        "aria-expanded", String(isOpen)
+      );
+
+      agency.querySelector(
+        ".design-agency-panel"
+      ).inert = !isOpen;
+
+    });
+
+    currentAgency = index;
+
+  }
+
+  // 기존 클릭 인터랙션 유지
+  agencies.forEach((agency, index) => {
 
     const button = agency.querySelector(
       ".design-agency-button"
@@ -2437,37 +2199,13 @@ observer.observe(section);
 
     button.addEventListener("click", () => {
 
-      const wasOpen = agency.classList.contains(
-        "is-open"
-      );
+      if (currentAgency === index) {
 
-      // 기존에 펼쳐진 기획사 닫기
-      agencies.forEach((item) => {
+        openAgency(-1);
 
-        item.classList.remove("is-open");
+      } else {
 
-        item.querySelector(
-          ".design-agency-button"
-        ).setAttribute("aria-expanded", "false");
-
-        item.querySelector(
-          ".design-agency-panel"
-        ).inert = true;
-
-      });
-
-      // 선택한 기획사 펼치기
-      if (!wasOpen) {
-
-        agency.classList.add("is-open");
-
-        button.setAttribute(
-          "aria-expanded", "true"
-        );
-
-        agency.querySelector(
-          ".design-agency-panel"
-        ).inert = false;
+        openAgency(index);
 
       }
 
@@ -2475,7 +2213,71 @@ observer.observe(section);
 
   });
 
-  // 화면에 진입할 때 등장 모션 실행
+  // 스크롤로 기획사 순차 전환
+  section.addEventListener("wheel", (event) => {
+
+    if (event.ctrlKey) return;
+
+    if (
+      Math.abs(event.deltaX) >
+      Math.abs(event.deltaY)
+    ) return;
+
+    if (event.deltaY === 0) return;
+
+    const rect = section.getBoundingClientRect();
+
+    if (Math.abs(rect.top) > 30) return;
+
+    const now = Date.now();
+
+    const wheelInterval = now - lastWheelTime;
+
+    if (
+      agencyMoving ||
+      isAnimating ||
+      wheelInterval < 180
+    ) {
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      lastWheelTime = now;
+
+      return;
+
+    }
+
+    const direction = event.deltaY > 0 ? 1 : -1;
+
+    const nextAgency = currentAgency === -1
+      ? (direction > 0 ? 0 : agencies.length - 1)
+      : currentAgency + direction;
+
+    // 처음과 마지막에서는 이전·다음 페이지로 이동
+    if (
+      nextAgency < 0 ||
+      nextAgency >= agencies.length
+    ) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    lastWheelTime = now;
+
+    agencyMoving = true;
+
+    openAgency(nextAgency);
+
+    setTimeout(() => {
+
+      agencyMoving = false;
+
+    }, 850);
+
+  }, { passive: false });
+
+  // 화면 진입 시 등장 모션
   const observer = new IntersectionObserver(
     (entries) => {
 
@@ -2496,97 +2298,508 @@ observer.observe(section);
 
 })();
 
-
 /* ========================================
    NEW SECTION : MD DESIGN QUIZ
+   JYP → SM → HYBE
 ======================================== */
 
 (() => {
 
-  const section = document.querySelector(
+  const sections = document.querySelectorAll(
     ".design-quiz-section"
   );
 
-  if (!section) return;
+  sections.forEach((section) => {
 
-  const question = section.querySelector(
-    ".design-quiz-question"
-  );
+    const correctAnswer = section.dataset.answer;
 
-  const result = section.querySelector(
-    ".design-quiz-result"
-  );
+    const question = section.querySelector(
+      ".design-quiz-question"
+    );
 
-  const message = section.querySelector(
-    ".design-answer-message"
-  );
+    const result = section.querySelector(
+      ".design-quiz-result"
+    );
 
-  const options = section.querySelectorAll(
-    ".design-quiz-options button"
-  );
+    const message = section.querySelector(
+      ".design-answer-message"
+    );
 
-  const resetButton = section.querySelector(
-    ".design-quiz-reset"
-  );
+    const options = section.querySelectorAll(
+      ".design-quiz-options button"
+    );
 
-  // 기획사 선택
-  options.forEach((button) => {
+    const resetButton = section.querySelector(
+      ".design-quiz-reset"
+    );
 
-    button.addEventListener("click", () => {
+    // 기획사 선택
+    options.forEach((button) => {
 
-      const answer = button.dataset.agency;
+      button.addEventListener("click", () => {
 
-      if (answer === "SM") {
+        const answer = button.dataset.agency;
 
-        message.textContent =
-          "CORRECT! — 정답입니다.";
+        if (answer === correctAnswer) {
 
-      } else {
+          message.textContent =
+            "CORRECT! — 정답입니다.";
 
-        message.textContent =
-          "이 디자인은 SM의 특징을 참고했습니다.";
+        } else {
 
-      }
+          message.textContent =
+            `이 디자인은 ${correctAnswer}의 특징을 참고했습니다.`;
 
-      // 질문을 숨기고 디자인 분석 공개
-      question.hidden = true;
-      result.hidden = false;
+        }
 
-      resetButton.focus({
+        // 질문을 숨기고 디자인 분석 공개
+        question.hidden = true;
+        result.hidden = false;
+
+        resetButton.focus({
+          preventScroll: true
+        });
+
+      });
+
+    });
+
+    // 다시 선택하기
+    resetButton.addEventListener("click", () => {
+
+      result.hidden = true;
+      question.hidden = false;
+
+      options[0].focus({
         preventScroll: true
       });
 
     });
 
+    // 화면 진입 시 등장 모션
+    const observer = new IntersectionObserver(
+      (entries) => {
+
+        entries.forEach((entry) => {
+
+          section.classList.toggle(
+            "is-design-visible",
+            entry.isIntersecting
+          );
+
+        });
+
+      },
+      { threshold: 0.3 }
+    );
+
+    observer.observe(section);
+
   });
 
-  // 다시 선택하기
-  resetButton.addEventListener("click", () => {
+})();
 
-    result.hidden = true;
-    question.hidden = false;
+/* ========================================
+   DESIGN QUIZ : 가로 슬라이드
+======================================== */
 
-    options[0].focus({
-      preventScroll: true
+(() => {
+
+  const slides = Array.from(
+    document.querySelectorAll('.design-quiz-section')
+  );
+
+  if (slides.length < 2) return;
+  if (document.querySelector('.quiz-slider')) return;
+
+  const slider = document.createElement('div');
+  slider.className = 'page-section quiz-slider';
+
+  const track = document.createElement('div');
+  track.className = 'quiz-slider-track';
+
+  slides[0].before(slider);
+  slider.appendChild(track);
+
+  slides.forEach(slide => {
+    slide.classList.remove('page-section');
+    track.appendChild(slide);
+  });
+
+  let currentQuiz = 0;
+  let quizMoving = false;
+
+  /* 하단 이동 버튼 */
+
+  const navigation = document.createElement('div');
+  navigation.className = 'quiz-slider-navigation';
+
+  navigation.innerHTML = `
+    <button type="button"
+      class="quiz-slider-arrow quiz-prev"
+      aria-label="이전 퀴즈">←</button>
+
+    <span class="quiz-slider-count"></span>
+
+    <button type="button"
+      class="quiz-slider-arrow quiz-next"
+      aria-label="다음 퀴즈">→</button>
+  `;
+
+  slider.appendChild(navigation);
+
+  const prev = navigation.querySelector('.quiz-prev');
+  const next = navigation.querySelector('.quiz-next');
+  const count = navigation.querySelector('.quiz-slider-count');
+
+  function updateQuiz() {
+
+    track.style.transform =
+      `translateX(-${currentQuiz * 100}%)`;
+
+    count.textContent =
+      `${String(currentQuiz + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+
+    prev.disabled = currentQuiz === 0;
+    next.disabled = currentQuiz === slides.length - 1;
+
+    slides.forEach((slide, index) => {
+      slide.inert = index !== currentQuiz;
     });
 
+  }
+
+  function moveQuiz(index) {
+
+    if (quizMoving || isAnimating) return;
+    if (index < 0 || index >= slides.length) return;
+    if (index === currentQuiz) return;
+
+    quizMoving = true;
+    currentQuiz = index;
+
+    updateQuiz();
+
+    setTimeout(() => {
+      quizMoving = false;
+    }, 850);
+
+  }
+
+  prev.addEventListener('click', () => {
+    moveQuiz(currentQuiz - 1);
   });
 
-  // 화면 진입 시 등장 모션
+  next.addEventListener('click', () => {
+    moveQuiz(currentQuiz + 1);
+  });
+
+  /* 세로 스크롤로 가로 슬라이드 이동 */
+
+  slider.addEventListener('wheel', event => {
+
+    if (event.ctrlKey) return;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if (event.deltaY === 0) return;
+
+    const direction = event.deltaY > 0 ? 1 : -1;
+    const nextQuiz = currentQuiz + direction;
+
+    const now = performance.now();
+    const wheelInterval = now - lastWheelTime;
+
+    if (quizMoving || isAnimating || wheelInterval < 180) {
+
+      lastWheelTime = now;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      return;
+    }
+
+    if (nextQuiz >= 0 && nextQuiz < slides.length) {
+
+      lastWheelTime = now;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      moveQuiz(nextQuiz);
+
+    }
+
+  }, { passive: false });
+
+  sections = document.querySelectorAll('.page-section');
+
+  updateQuiz();
+
+})();
+/* ========================================
+   구매 이유 페이지 인터랙티브 파티클 구체
+======================================== */
+
+(() => {
+
+  const section = document.querySelector(
+    '.purchase-combined-section'
+  );
+
+  const canvas = document.querySelector(
+    '#purchase-particles'
+  );
+
+  if (!section || !canvas) return;
+
+  const ctx = canvas.getContext('2d');
+
+  if (!ctx) return;
+
+  const particleCount = 8000;
+
+  let width = 0;
+  let height = 0;
+
+  let mouseX = -1000;
+  let mouseY = -1000;
+
+  let rotation = 0;
+  let dispersion = 0;
+  let visibility = 1;
+
+  let isVisible = false;
+  let animationId = null;
+
+  const reducedMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+
+  /* 파티클 생성 */
+
+  const particles = Array.from(
+    { length: particleCount },
+    (_, i) => {
+
+      const y = 1 - 2 * (i + 0.5) / particleCount;
+      const angle = i * 2.39996323;
+      const radius = Math.sqrt(1 - y * y);
+
+      return {
+        x: radius * Math.cos(angle),
+        y: y,
+        z: radius * Math.sin(angle),
+
+        size: 0.3 + Math.random() * 0.65,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.5 + Math.random() * 1.5
+      };
+
+    }
+  );
+
+  /* 화면 크기 대응 */
+
+  function resize() {
+
+    const rect = section.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    width = rect.width;
+    height = rect.height;
+
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  }
+
+  resize();
+
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(section);
+
+  /* 마우스 위치 감지 */
+
+  section.addEventListener('pointermove', (e) => {
+
+    const rect = section.getBoundingClientRect();
+
+    mouseX = e.clientX - rect.left;
+    mouseY = e.clientY - rect.top;
+
+  });
+
+  section.addEventListener('pointerleave', () => {
+
+    mouseX = -1000;
+    mouseY = -1000;
+
+  });
+
+  /* 파티클 애니메이션 */
+
+  function animate(time) {
+
+    animationId = null;
+
+    if (!isVisible) return;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const hasSelection = Boolean(
+      section.querySelector(
+        'input[name="reason"]:checked'
+      )
+    );
+
+    /* 선택 시 흩어지고 해제 시 다시 모이기 */
+
+    const targetDispersion = hasSelection ? 1 : 0;
+    const targetVisibility = hasSelection ? 0 : 1;
+
+    const easing = reducedMotion ? 1 : 0.035;
+
+    dispersion +=
+      (targetDispersion - dispersion) * easing;
+
+    visibility +=
+      (targetVisibility - visibility) * easing;
+
+    if (!reducedMotion) {
+      rotation += 0.002;
+    }
+
+    /* 구체 위치와 크기 */
+
+    const centerX = width * 0.50;
+const centerY = height * 0.51;
+
+const radius = Math.min(
+  width * 0.23,
+  height * 0.30
+);
+
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+
+    const tilt = 0.3;
+    const cosTilt = Math.cos(tilt);
+    const sinTilt = Math.sin(tilt);
+
+    if (visibility > 0.005) {
+
+      particles.forEach((p) => {
+
+        /* 3D 회전 */
+
+        const x = p.x * cos + p.z * sin;
+        const z = -p.x * sin + p.z * cos;
+
+        const y = p.y * cosTilt - z * sinTilt;
+        const depth = p.y * sinTilt + z * cosTilt;
+
+        /* 유기적인 표면 움직임 */
+
+        const wave = reducedMotion ? 1 :
+          1 + Math.sin(
+            time * 0.0015 + p.y * 7 + p.phase
+          ) * 0.035;
+
+        /* 입자가 바깥으로 퍼지는 효과 */
+
+        const spread =
+          1 + dispersion * p.speed * 2.5;
+
+        const perspective =
+          1 / (1 - depth * 0.15);
+
+        let px = centerX +
+          x * radius * wave * spread * perspective;
+
+        let py = centerY +
+          y * radius * wave * spread * perspective;
+
+        /* 마우스 주변 입자 밀어내기 */
+
+        if (!reducedMotion) {
+
+          const dx = px - mouseX;
+          const dy = py - mouseY;
+
+          const distance = Math.hypot(dx, dy);
+          const mouseRadius = 130;
+
+          if (distance < mouseRadius && distance > 0) {
+
+            const force =
+              (1 - distance / mouseRadius) * 45;
+
+            px += dx / distance * force;
+            py += dy / distance * force;
+
+          }
+
+        }
+
+        /* 깊이와 위치에 따른 밝기 */
+
+        const alpha = Math.min(
+          1,
+          0.08 +
+          0.35 * ((depth + 1) / 2) +
+          0.45 * Math.pow(Math.abs(p.y), 4)
+        ) * visibility;
+
+        ctx.beginPath();
+
+        ctx.fillStyle =
+          `rgba(103, 255, 252, ${alpha})`;
+
+        ctx.arc(
+          px,
+          py,
+          p.size * perspective,
+          0,
+          Math.PI * 2
+        );
+
+        ctx.fill();
+
+      });
+
+    }
+
+    animationId = requestAnimationFrame(animate);
+
+  }
+
+  /* 해당 페이지에서만 애니메이션 실행 */
+
   const observer = new IntersectionObserver(
     (entries) => {
 
       entries.forEach((entry) => {
 
-        section.classList.toggle(
-          "is-design-visible",
-          entry.isIntersecting
-        );
+        isVisible = entry.isIntersecting;
+
+        if (isVisible && animationId === null) {
+
+          animationId =
+            requestAnimationFrame(animate);
+
+        } else if (!isVisible && animationId !== null) {
+
+          cancelAnimationFrame(animationId);
+          animationId = null;
+
+        }
 
       });
 
     },
-    { threshold: 0.3 }
+    { threshold: 0.1 }
   );
 
   observer.observe(section);
